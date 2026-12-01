@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Sample & COA Manager"
+description = "A sample tracking system for recording test data, finding samples, managing certificates of analysis, and generating downloadable COA PDFs."
+version = "1.0.0"
+id = "artifacts/sample-coa"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 22621
+
+[services.development]
+run = "pnpm --filter @workspace/sample-coa run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/sample-coa", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/sample-coa/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "22621"
+BASE_PATH = "/"

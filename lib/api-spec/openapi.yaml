@@ -1,0 +1,467 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: Sample tracking and certificate of analysis management
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: samples
+    description: Sample and test result management
+  - name: coas
+    description: Certificates of analysis
+  - name: dashboard
+    description: Dashboard summaries
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get sample and COA dashboard totals
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+  /samples:
+    get:
+      operationId: listSamples
+      tags: [samples]
+      summary: Search and filter samples
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Matching sample records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Sample"
+    post:
+      operationId: createSample
+      tags: [samples]
+      summary: Create a sample with its test results
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SampleInput"
+      responses:
+        "201":
+          description: Created sample
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Sample"
+        "400":
+          description: Invalid sample data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /samples/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      operationId: getSample
+      tags: [samples]
+      summary: Get a sample and its test results
+      responses:
+        "200":
+          description: Sample details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Sample"
+        "404":
+          description: Sample not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      operationId: updateSample
+      tags: [samples]
+      summary: Update a sample and its test results
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SampleUpdate"
+      responses:
+        "200":
+          description: Updated sample
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Sample"
+        "400":
+          description: Invalid sample data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Sample not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      operationId: deleteSample
+      tags: [samples]
+      summary: Delete a sample without issued COAs
+      responses:
+        "204":
+          description: Sample deleted
+        "409":
+          description: Sample has an issued COA and cannot be deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /coas:
+    get:
+      operationId: listCoas
+      tags: [coas]
+      summary: Search generated certificates
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Matching certificates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CoaSummary"
+  /coas/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      operationId: getCoa
+      tags: [coas]
+      summary: Get a stored certificate snapshot
+      responses:
+        "200":
+          description: Certificate details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Coa"
+        "404":
+          description: Certificate not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /samples/{id}/coas:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+    post:
+      operationId: generateCoa
+      tags: [coas]
+      summary: Generate and store a certificate snapshot for a sample
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CoaInput"
+      responses:
+        "201":
+          description: Generated certificate
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Coa"
+        "400":
+          description: Sample has no test results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Sample not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+      required: [error]
+    DashboardSummary:
+      type: object
+      properties:
+        totalSamples:
+          type: integer
+        activeSamples:
+          type: integer
+        completedSamples:
+          type: integer
+        totalCoas:
+          type: integer
+        recentSamples:
+          type: array
+          items:
+            $ref: "#/components/schemas/Sample"
+      required: [totalSamples, activeSamples, completedSamples, totalCoas, recentSamples]
+    TestResult:
+      type: object
+      properties:
+        id:
+          type: integer
+        testName:
+          type: string
+        method:
+          type: ["string", "null"]
+        resultValue:
+          type: string
+        unit:
+          type: ["string", "null"]
+        specification:
+          type: ["string", "null"]
+        outcome:
+          type: string
+          enum: [pass, fail, inconclusive, not-tested]
+      required: [id, testName, method, resultValue, unit, specification, outcome]
+    TestResultInput:
+      type: object
+      properties:
+        testName:
+          type: string
+          minLength: 1
+        method:
+          type: ["string", "null"]
+        resultValue:
+          type: string
+        unit:
+          type: ["string", "null"]
+        specification:
+          type: ["string", "null"]
+        outcome:
+          type: string
+          enum: [pass, fail, inconclusive, not-tested]
+      required: [testName, resultValue, outcome]
+    Sample:
+      type: object
+      properties:
+        id:
+          type: integer
+        sampleCode:
+          type: string
+        productName:
+          type: string
+        sampleType:
+          type: string
+        lotNumber:
+          type: ["string", "null"]
+        customer:
+          type: ["string", "null"]
+        receivedDate:
+          type: string
+        testDate:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [received, in_progress, completed]
+        notes:
+          type: ["string", "null"]
+        attributes:
+          type: object
+          additionalProperties: true
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/TestResult"
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - sampleCode
+        - productName
+        - sampleType
+        - lotNumber
+        - customer
+        - receivedDate
+        - testDate
+        - status
+        - notes
+        - attributes
+        - results
+        - createdAt
+    SampleInput:
+      type: object
+      properties:
+        productName:
+          type: string
+          minLength: 1
+        sampleType:
+          type: string
+          minLength: 1
+        lotNumber:
+          type: ["string", "null"]
+        customer:
+          type: ["string", "null"]
+        receivedDate:
+          type: string
+        testDate:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [received, in_progress, completed]
+        notes:
+          type: ["string", "null"]
+        attributes:
+          type: object
+          additionalProperties: true
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/TestResultInput"
+      required: [productName, sampleType, receivedDate]
+    SampleUpdate:
+      type: object
+      properties:
+        productName:
+          type: string
+          minLength: 1
+        sampleType:
+          type: string
+          minLength: 1
+        lotNumber:
+          type: ["string", "null"]
+        customer:
+          type: ["string", "null"]
+        receivedDate:
+          type: string
+        testDate:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [received, in_progress, completed]
+        notes:
+          type: ["string", "null"]
+        attributes:
+          type: object
+          additionalProperties: true
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/TestResultInput"
+    CoaSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+        sampleId:
+          type: integer
+        coaNumber:
+          type: string
+        issuedDate:
+          type: string
+        sampleCode:
+          type: string
+        productName:
+          type: string
+        sampleType:
+          type: string
+        customer:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, sampleId, coaNumber, issuedDate, sampleCode, productName, sampleType, customer, createdAt]
+    Coa:
+      type: object
+      properties:
+        id:
+          type: integer
+        sampleId:
+          type: integer
+        coaNumber:
+          type: string
+        issuedDate:
+          type: string
+        approvedBy:
+          type: ["string", "null"]
+        reportNotes:
+          type: ["string", "null"]
+        sample:
+          $ref: "#/components/schemas/Sample"
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, sampleId, coaNumber, issuedDate, approvedBy, reportNotes, sample, createdAt]
+    CoaInput:
+      type: object
+      properties:
+        issuedDate:
+          type: string
+        approvedBy:
+          type: ["string", "null"]
+        reportNotes:
+          type: ["string", "null"]
+
